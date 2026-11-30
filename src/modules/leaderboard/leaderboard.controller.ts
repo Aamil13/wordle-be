@@ -19,7 +19,6 @@ export const getLeaderboard = catchAsync(async (req: Request, res: Response) => 
     limit?: string;
     date?: string;
   };
-console.log("mode",mode)
   const parsedLimit = limit ? parseInt(limit, 10) : 50;
 
   const isHistorical = !!date;

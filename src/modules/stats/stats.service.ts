@@ -4,6 +4,8 @@ import { UserModel } from '../auth/auth.model';
 import { UpdateStatsParams } from './stats.interface';
 import { AppError } from '../../middlewares/error.middleware';
 import * as dailyService from '../daily/daily.service';
+import * as leaderboardService from '../leaderboard/leaderboard.service';
+import { LeaderboardMode } from '../leaderboard/leaderboard.interface';
 
 /**
  * Guess distribution type
@@ -201,6 +203,16 @@ export const updateStats = async (params: UpdateStatsParams) => {
 
   await user.save();
 
+  if (result.won && gameMode === GameMode.DAILY && result.guesses) {
+    await leaderboardService.upsertEntry(
+      userId,
+      LeaderboardMode.DAILY,
+      result.guesses,
+      user.userName,
+      user.avatar ?? null,
+    );
+  }
+
   return {
     success: true,
     stats: user.stats[gameMode],
@@ -232,7 +244,16 @@ export const updateInfiniteSession = async (userId: string, correctGuesses: numb
   }
   infiniteStats.currentStreak = correctGuesses
   infiniteStats.gamesPlayed = 1 + infiniteStats.gamesPlayed
-   await user.save();
+  await user.save();
+
+  await leaderboardService.upsertEntry(
+    userId,
+    LeaderboardMode.INFINITE,
+    correctGuesses,
+    user.userName,
+    user.avatar ?? null,
+  );
+
   return {
     success: true,
     maxStreak: infiniteStats.maxStreak,
