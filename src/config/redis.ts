@@ -4,12 +4,21 @@ import { logger } from '../utils/logger';
 
 let redisClient: Redis | null = null;
 
-export const getRedisClient = (): Redis => {
+export const getRedisClient = (): Redis | null => {
+  if (!config.redis.url) {
+    logger.warn('Redis URL not configured, Redis features disabled');
+    return null;
+  }
+
   if (!redisClient) {
     redisClient = new Redis(config.redis.url, {
       lazyConnect: true,
       maxRetriesPerRequest: 3,
       enableReadyCheck: true,
+      retryStrategy(times) {
+        const delay = Math.min(times * 50, 2000);
+        return delay;
+      },
     });
 
     redisClient.on('connect', () => logger.info('Redis connected'));
@@ -20,13 +29,30 @@ export const getRedisClient = (): Redis => {
 };
 
 export const connectRedis = async (): Promise<void> => {
-  const client = getRedisClient();
-  await client.connect();
+  if (!config.redis.url) {
+    logger.warn('Redis URL not configured, skipping Redis connection');
+    return;
+  }
+
+  try {
+    const client = getRedisClient();
+    if (client) {
+      await client.connect();
+      logger.info('Redis connection established');
+    }
+  } catch (error) {
+    logger.error('Failed to connect to Redis, continuing without Redis', error);
+    // Don't throw - allow app to start without Redis
+  }
 };
 
 export const disconnectRedis = async (): Promise<void> => {
   if (redisClient) {
-    await redisClient.quit();
-    redisClient = null;
+    try {
+      await redisClient.quit();
+      redisClient = null;
+    } catch (error) {
+      logger.error('Error disconnecting from Redis', error);
+    }
   }
 };
